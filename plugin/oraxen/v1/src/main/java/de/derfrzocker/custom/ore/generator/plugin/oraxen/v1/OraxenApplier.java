@@ -3,6 +3,7 @@ package de.derfrzocker.custom.ore.generator.plugin.oraxen.v1;
 import de.derfrzocker.custom.ore.generator.api.OreConfig;
 import de.derfrzocker.custom.ore.generator.api.customdata.CustomData;
 import de.derfrzocker.custom.ore.generator.api.customdata.CustomDataApplier;
+import io.th0rgal.oraxen.api.OraxenBlocks;
 import io.th0rgal.oraxen.mechanics.MechanicsManager;
 import io.th0rgal.oraxen.mechanics.provided.gameplay.block.BlockMechanic;
 import io.th0rgal.oraxen.mechanics.provided.gameplay.block.BlockMechanicFactory;
@@ -22,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class OraxenApplier implements CustomDataApplier {
 
+    private static final boolean HAS_LEGACY_BLOCK_MECHANIC = hasLegacyBlockMechanic();
     private final static BlockFace[] BLOCK_FACES = new BlockFace[]{BlockFace.EAST, BlockFace.WEST, BlockFace.SOUTH,
             BlockFace.NORTH, BlockFace.DOWN, BlockFace.UP};
 
@@ -45,14 +47,26 @@ public class OraxenApplier implements CustomDataApplier {
         final Location location = (Location) position;
         final LimitedRegion limitedRegion = (LimitedRegion) blockAccess;
 
-        BlockData blockData = limitedRegion.getBlockData(location);
-
         Optional<Object> objectOptional = oreConfig.getCustomData(customData);
 
         if (!objectOptional.isPresent())
-            return; //TODO maybe throw exception?
+            return;
 
         final String name = (String) objectOptional.get();
+
+        if (!HAS_LEGACY_BLOCK_MECHANIC) {
+            BlockData blockData = OraxenBlocks.getOraxenBlockData(name);
+            if (blockData != null) {
+                limitedRegion.setBlockData(location, blockData);
+            }
+            return;
+        }
+
+        applyLegacyBlock(location, limitedRegion, name);
+    }
+
+    private void applyLegacyBlock(Location location, LimitedRegion limitedRegion, String name) {
+        BlockData blockData = limitedRegion.getBlockData(location);
 
         if (blockMechanicFactory == null) {
             blockMechanicFactory = (BlockMechanicFactory) MechanicsManager.getMechanicFactory("block");
@@ -90,6 +104,16 @@ public class OraxenApplier implements CustomDataApplier {
         }
 
         limitedRegion.setBlockData(location, blockData);
+    }
+
+    private static boolean hasLegacyBlockMechanic() {
+        // Oraxen 1.222 still reports a 1.x version after removing this class.
+        try {
+            Class.forName("io.th0rgal.oraxen.mechanics.provided.gameplay.block.BlockMechanic", false, OraxenBlocks.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException ignored) {
+            return false;
+        }
     }
 
 }
